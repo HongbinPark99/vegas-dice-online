@@ -27,13 +27,28 @@
     for (let i = 1; i <= 9; i++) cells += `<span class="pip${on.has(i) ? ' on' : ''}"></span>`;
     return `<div class="die-pip${extraClass ? ' ' + extraClass : ''}"><div class="pip-grid">${cells}</div></div>`;
   }
-  function groupDice(roll) {
-    const counts = {};
-    roll.forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
-    return Object.keys(counts)
-      .map(Number)
-      .sort((a, b) => counts[b] - counts[a] || b - a)
-      .map((v) => ({ value: v, count: counts[v] }));
+  // Groups a roll's dice by face value. Takes die objects ({value, isDealer})
+  // rather than plain numbers so each group also knows how many of its dice
+  // are "딜러 주사위" — those still count toward the group's total (you place
+  // them together, same as any other matching die), but get broken out
+  // separately so the dealer-colored ones can be rendered and labeled
+  // distinctly before the player commits to a value.
+  function groupDice(rollDice) {
+    const byValue = new Map();
+    rollDice.forEach((d) => {
+      if (!byValue.has(d.value)) byValue.set(d.value, { value: d.value, count: 0, dealerCount: 0 });
+      const g = byValue.get(d.value);
+      g.count++;
+      if (d.isDealer) g.dealerCount++;
+    });
+    return [...byValue.values()].sort((a, b) => b.count - a.count || b.value - a.value);
+  }
+  // currentRoll from the server is always plain face values; currentRollDice
+  // (when present) carries per-die identity. Older/cached states might only
+  // have currentRoll, so this falls back to "no dealer dice" rather than break.
+  function rollDiceMeta(state) {
+    if (state.currentRollDice) return state.currentRollDice;
+    return (state.currentRoll || []).map((value) => ({ value, isDealer: false }));
   }
 
   function toast(msg) {
@@ -69,14 +84,30 @@
     }
   })();
 
-  // ---------- opacity slider (stealth mode) ----------
-  const opacitySlider = $('#opacity-slider');
-  const opacityIcon = $('.opacity-icon');
-  opacitySlider.addEventListener('input', () => {
-    const pct = Number(opacitySlider.value);
-    $('#app-root').style.opacity = pct / 100;
-    opacityIcon.textContent = pct <= 15 ? '🙈' : (pct >= 90 ? '🙉' : '🙊');
-  });
+  // ---------- theme: 엑셀 테마(위장) vs 그냥 테마(평소 디자인) ----------
+  const THEME_KEY = 'vegas-dice-theme';
+  function applyTheme(theme) {
+    // "엑셀 테마"는 실제 게임 화면을 완전히 투명하게 숨기고, 뒤에 고정된 가짜
+    // 엑셀 워크시트 배경만 보이게 한다(위장). "그냥 테마"는 평소 카지노 디자인 그대로.
+    $('#app-root').style.opacity = theme === 'excel' ? 0 : 1;
+    const excelBtn = $('#btn-theme-excel');
+    const normalBtn = $('#btn-theme-normal');
+    if (excelBtn) excelBtn.classList.toggle('active', theme === 'excel');
+    if (normalBtn) normalBtn.classList.toggle('active', theme !== 'excel');
+  }
+  function setTheme(theme) {
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* 저장 실패해도 테마 적용은 계속 */ }
+    applyTheme(theme);
+  }
+  const btnThemeExcel = $('#btn-theme-excel');
+  const btnThemeNormal = $('#btn-theme-normal');
+  if (btnThemeExcel) btnThemeExcel.addEventListener('click', () => setTheme('excel'));
+  if (btnThemeNormal) btnThemeNormal.addEventListener('click', () => setTheme('normal'));
+  (function initTheme() {
+    let saved = 'normal';
+    try { saved = localStorage.getItem(THEME_KEY) || 'normal'; } catch (e) { /* 기본값 사용 */ }
+    applyTheme(saved);
+  })();
 
   // ---------- rules overlay ----------
   $('#btn-rules-landing').addEventListener('click', () => show($('#overlay-rules')));
@@ -203,6 +234,11 @@
     const p = lastGameState.players.find((pp) => pp.id === id);
     return p ? p.color : '#fff';
   }
+  // A contender id is either a real player's socket id, or the synthetic
+  // '__dealer__' pool shared by everyone's dealer dice — this resolves either.
+  function displayName(id) {
+    return id === '__dealer__' ? '딜러 🎩' : playerName(id);
+  }
 
   let prevPlacedTotals = null; // casino number -> total dice placed there (for placement pulse)
   let dealAnimatedRound = null; // last round number whose initial bill-deal animation already played
@@ -238,7 +274,19 @@
           </div>`)
         .join('');
 
-      const total = state.players.reduce((sum, p) => sum + (p.placed[casino.number] || 0), 0);
+      // Every player's dealer dice placed here are pooled into one shared row —
+      // it isn't any one player's, so it gets a fixed neutral look instead of a
+      // player color.
+      const dealerCount = casino.dealerCount || 0;
+      const dealerRow = dealerCount > 0
+        ? `<div class="casino-dice-row dealer-row">
+            <span class="dot dealer-dot">🎩</span>
+            <span>딜러</span>
+            <span class="die-mini dealer">${dealerCount}</span>
+          </div>`
+        : '';
+
+      const total = state.players.reduce((sum, p) => sum + (p.placed[casino.number] || 0), 0) + dealerCount;
       newPlacedTotals[casino.number] = total;
       if (prevPlacedTotals && prevPlacedTotals[casino.number] !== undefined && total > prevPlacedTotals[casino.number]) {
         div.classList.add('pulse');
@@ -248,7 +296,7 @@
       div.innerHTML = `
         <div class="casino-num">${casino.number}</div>
         <div class="casino-bills">${billsHtml}</div>
-        <div class="casino-dice">${rows}</div>
+        <div class="casino-dice">${rows}${dealerRow}</div>
       `;
       board.appendChild(div);
     });
@@ -263,10 +311,11 @@
       const row = document.createElement('div');
       row.className = 'player-row' + (p.id === state.currentPlayerId ? ' active' : '');
       const initial = (p.name || '?').trim().charAt(0).toUpperCase();
+      const dealerLeft = p.dealerDiceRemaining || 0;
       row.innerHTML = `
         <span class="player-swatch" style="background:${p.color};--pc:${p.color}">${initial}</span>
         <span class="player-name">${p.name}${p.id === myId ? ' (나)' : ''}${p.isDummy ? ' 🤖' : (p.autoPlay ? ' 🤖(자동 진행 중)' : '')}</span>
-        <span class="player-dice">🎲${p.diceRemaining}</span>
+        <span class="player-dice">🎲${p.diceRemaining}${dealerLeft > 0 ? `<span class="dealer-mini-tag">🎩${dealerLeft}</span>` : ''}</span>
         <span class="player-money">${fmtMoney(p.money)}</span>
       `;
       panel.appendChild(row);
@@ -278,8 +327,11 @@
   let rollTumbleInterval = null;
 
   // Render the final, grouped-by-value dice result (pip faces clustered, biggest group starred).
+  // Dealer-colored dice within a group are rendered after the player's own
+  // dice, in their distinct color, with a small "🎩×N" note — so before
+  // choosing, it's clear how many of a group would actually count for you.
   function renderDiceTray(container, state, isMyTurn) {
-    const groups = groupDice(state.currentRoll);
+    const groups = groupDice(rollDiceMeta(state));
     const maxCount = Math.max(...groups.map((g) => g.count));
     const turnColor = playerColor(state.currentPlayerId);
     container.innerHTML = `<div class="dice-tray" style="--pc:${turnColor}">${groups
@@ -287,11 +339,17 @@
         const usable = state.availableValues.includes(g.value);
         const isBest = g.count === maxCount;
         const clickable = isMyTurn && usable;
+        const normalCount = g.count - g.dealerCount;
+        const diceHtml = [
+          ...Array.from({ length: normalCount }).map(() => dieFaceHtml(g.value)),
+          ...Array.from({ length: g.dealerCount }).map(() => dieFaceHtml(g.value, 'dealer')),
+        ].join('');
+        const dealerNote = g.dealerCount > 0 ? `<span class="dealer-tag">🎩×${g.dealerCount}</span>` : '';
         return `<div class="dice-group${clickable ? ' clickable' : ''}${isBest ? ' best' : ''}"
                      data-value="${g.value}" style="animation-delay:${i * 70}ms">
             ${isBest ? '<span class="best-badge">★</span>' : ''}
-            <div class="dice-group-dice">${Array.from({ length: g.count }).map(() => dieFaceHtml(g.value)).join('')}</div>
-            <div class="dice-group-label">${g.value}번 카지노 <span class="count-badge">×${g.count}</span></div>
+            <div class="dice-group-dice">${diceHtml}</div>
+            <div class="dice-group-label">${g.value}번 카지노 <span class="count-badge">×${g.count}</span>${dealerNote}</div>
           </div>`;
       })
       .join('')}</div>`;
@@ -306,11 +364,11 @@
   function playRollAnimation(container, state, isMyTurn) {
     clearTimeout(rollRevealTimer);
     clearInterval(rollTumbleInterval);
-    const n = state.currentRoll.length;
+    const diceMeta = rollDiceMeta(state);
     const turnColor = playerColor(state.currentPlayerId);
     const renderTumbleFrame = () => {
-      container.innerHTML = `<div class="dice-tray tumbling" style="--pc:${turnColor}">${Array.from({ length: n })
-        .map(() => dieFaceHtml(1 + Math.floor(Math.random() * 6)))
+      container.innerHTML = `<div class="dice-tray tumbling" style="--pc:${turnColor}">${diceMeta
+        .map((d) => dieFaceHtml(1 + Math.floor(Math.random() * 6), d.isDealer ? 'dealer' : ''))
         .join('')}</div>`;
     };
     renderTumbleFrame();
@@ -400,15 +458,25 @@
       const lines = [];
       let li = 0;
       c.awards.forEach((a) => {
-        roundGains[a.playerId] = (roundGains[a.playerId] || 0) + a.amount;
-        lines.push(`<div class="payout-line" style="animation-delay:${li * 90}ms">
-            <span>🏆 ${playerName(a.playerId)}<span class="dice-tag">🎲${a.dice}</span></span>
-            <span class="amount-chip">${fmtMoney(a.amount)}</span>
-          </div>`);
+        if (a.isDealer) {
+          // The dealer's cut never reaches a player's total, so it's excluded
+          // from roundGains — but it's still shown here so it's clear where
+          // that bill went instead.
+          lines.push(`<div class="payout-line dealer-line" style="animation-delay:${li * 90}ms">
+              <span>🎩 딜러<span class="dice-tag">🎲${a.dice}</span></span>
+              <span class="amount-chip dealer-chip">${fmtMoney(a.amount)} 소멸</span>
+            </div>`);
+        } else {
+          roundGains[a.playerId] = (roundGains[a.playerId] || 0) + a.amount;
+          lines.push(`<div class="payout-line" style="animation-delay:${li * 90}ms">
+              <span>🏆 ${playerName(a.playerId)}<span class="dice-tag">🎲${a.dice}</span></span>
+              <span class="amount-chip">${fmtMoney(a.amount)}</span>
+            </div>`);
+        }
         li++;
       });
       c.ties.forEach((t) => {
-        const names = t.playerIds.map((pid) => playerName(pid)).join(', ');
+        const names = t.playerIds.map((pid) => displayName(pid)).join(', ');
         lines.push(`<div class="payout-line discard" style="animation-delay:${li * 90}ms">
             <span>🤝 ${names}<span class="dice-tag">🎲${t.dice} 동점 · 못 받음</span></span>
             <span class="amount-chip">-</span>
