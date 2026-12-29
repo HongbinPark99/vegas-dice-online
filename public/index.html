@@ -11,18 +11,30 @@
 </head>
 <body>
 
-<!-- 멀리서 보면 엑셀 워크시트처럼 보이는 위장용 배경 (게임 UI 뒤에 고정) -->
-<div id="excel-bg" aria-hidden="true">
-  <div class="excel-ribbon">파일&nbsp;&nbsp;홈&nbsp;&nbsp;삽입&nbsp;&nbsp;페이지 레이아웃&nbsp;&nbsp;수식&nbsp;&nbsp;데이터&nbsp;&nbsp;검토&nbsp;&nbsp;보기</div>
-  <div class="excel-corner"></div>
-  <div id="excel-colheaders" class="excel-colheaders"></div>
-  <div id="excel-rowheaders" class="excel-rowheaders"></div>
-  <div class="excel-grid"></div>
+<!-- 멀리서 보면 문서 작성 중인 워드 프로그램처럼 보이는 위장용 배경 (게임 UI 뒤에 고정) -->
+<div id="disguise-bg" aria-hidden="true">
+  <div class="doc-ribbon">
+    <div class="doc-titlebar">문서1 - 저장됨</div>
+    <div class="doc-tabs">파일&nbsp;&nbsp;홈&nbsp;&nbsp;삽입&nbsp;&nbsp;디자인&nbsp;&nbsp;레이아웃&nbsp;&nbsp;참조&nbsp;&nbsp;메일링&nbsp;&nbsp;검토&nbsp;&nbsp;보기</div>
+    <div class="doc-toolbar">
+      <span class="doc-tool-btn"></span><span class="doc-tool-btn"></span><span class="doc-tool-btn"></span>
+      <span class="doc-tool-sep"></span>
+      <span class="doc-tool-btn wide"></span><span class="doc-tool-btn"></span>
+      <span class="doc-tool-sep"></span>
+      <span class="doc-tool-btn"></span><span class="doc-tool-btn"></span><span class="doc-tool-btn"></span><span class="doc-tool-btn"></span>
+    </div>
+  </div>
+  <div class="doc-canvas">
+    <div class="doc-page">
+      <div class="doc-title-line"></div>
+      <div id="doc-lines" class="doc-lines"></div>
+    </div>
+  </div>
 </div>
 
 <div id="theme-control" class="theme-control" title="테마 선택">
-  <button id="btn-theme-excel" class="theme-btn" type="button">📊 엑셀 테마</button>
-  <button id="btn-theme-normal" class="theme-btn" type="button">🎲 그냥 테마</button>
+  <button id="btn-theme-doc" class="theme-btn" type="button">📝 문서 테마</button>
+  <button id="btn-theme-normal" class="theme-btn" type="button">🎲 디폴트</button>
 </div>
 
 <div id="app-root">
