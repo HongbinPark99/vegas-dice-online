@@ -3,7 +3,7 @@
 const { VegasGame } = require('./game');
 
 const MAX_PLAYERS = 6;
-const MIN_PLAYERS = 2;
+const MIN_PLAYERS = 1;
 
 function makeRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -85,10 +85,12 @@ class RoomManager {
     if (notReady.length > 0) throw new Error('모든 플레이어가 준비 완료해야 합니다.');
 
     const gamePlayers = players.map((p) => ({ id: p.id, name: p.name }));
-    // 2~3인 플레이 밸런스를 위한 실제 보드게임의 "더미(중립) 다이스" 변형 규칙:
-    // 2인 플레이는 더미 2세트, 3인 플레이는 더미 1세트를 추가한다.
+    // 1~3인 플레이 밸런스를 위한 실제 보드게임의 "더미(중립) 다이스" 변형 규칙:
+    // 1인 플레이는 더미 3세트, 2인 플레이는 더미 2세트, 3인 플레이는 더미 1세트를
+    // 추가해 항상 4명으로 진행한다 (혼자서도 플레이할 수 있도록).
     let dummyCount = 0;
-    if (players.length === 2) dummyCount = 2;
+    if (players.length === 1) dummyCount = 3;
+    else if (players.length === 2) dummyCount = 2;
     else if (players.length === 3) dummyCount = 1;
     for (let i = 0; i < dummyCount; i++) {
       gamePlayers.push({ id: `dummy-${room.code}-${i}`, name: `더미 ${i + 1}`, isDummy: true });
