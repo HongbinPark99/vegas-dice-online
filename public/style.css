@@ -6,85 +6,82 @@ html, body {
 }
 body { position: relative; background: #f3f2f1; }
 
-/* ---- 위장용 문서 배경: 게임 UI 뒤에 고정, 항상 화면 전체를 덮음 ----
-   워드 프로그램에서 문서를 작성 중인 것처럼 보이도록, 파란 리본 + 흰색 "용지" +
-   무작위 길이의 회색 텍스트 줄(doc-lines, client.js에서 생성)로 구성됩니다. */
-#disguise-bg {
+/* ---- 위장용 엑셀 배경: 게임 UI 뒤에 고정, 항상 화면 전체를 덮음 ---- */
+#excel-bg {
   position: fixed; inset: 0; z-index: 0;
-  background: #e8e9ea;
+  background: #ffffff;
   overflow: hidden;
   font-family: Calibri, Arial, 'Malgun Gothic', sans-serif;
 }
-.doc-ribbon {
-  position: absolute; top: 0; left: 0; right: 0;
-  background: #2b7ecb;
-  color: #fff;
+.excel-ribbon {
+  position: absolute; top: 0; left: 0; right: 0; height: 34px; line-height: 34px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #21a366, #1a7f4d);
+  color: #fff; font-size: 12px; letter-spacing: .2px;
+  white-space: nowrap; overflow: hidden;
   box-shadow: 0 1px 3px rgba(0,0,0,0.25);
 }
-.doc-titlebar {
-  height: 26px; line-height: 26px; padding: 0 14px;
-  background: #185abd; font-size: 12px; letter-spacing: .2px;
-  white-space: nowrap; overflow: hidden;
+.excel-corner {
+  position: absolute; top: 34px; left: 0; width: 30px; height: 20px;
+  background: #e8e8e8; border-right: 1px solid #c6c6c6; border-bottom: 1px solid #c6c6c6;
 }
-.doc-tabs {
-  height: 26px; line-height: 26px; padding: 0 14px;
-  font-size: 12px; letter-spacing: .2px;
-  white-space: nowrap; overflow: hidden;
-  border-top: 1px solid rgba(255,255,255,0.15);
+.excel-colheaders {
+  position: absolute; top: 34px; left: 30px; right: 0; height: 20px;
+  display: flex; background: #e8e8e8; border-bottom: 1px solid #c6c6c6;
 }
-.doc-toolbar {
-  height: 38px; padding: 0 14px;
-  display: flex; align-items: center; gap: 7px;
-  border-top: 1px solid rgba(255,255,255,0.15);
+.excel-col {
+  width: 92px; flex-shrink: 0; text-align: center; font-size: 11px; line-height: 20px;
+  color: #444; border-right: 1px solid #d6d6d6;
 }
-.doc-tool-btn {
-  width: 20px; height: 20px; border-radius: 4px;
-  background: rgba(255,255,255,0.22);
+.excel-rowheaders {
+  position: absolute; top: 54px; left: 0; bottom: 0; width: 30px;
+  background: #e8e8e8; border-right: 1px solid #c6c6c6; overflow: hidden;
 }
-.doc-tool-btn.wide { width: 46px; }
-.doc-tool-sep {
-  width: 1px; height: 22px; background: rgba(255,255,255,0.22); flex-shrink: 0;
+.excel-row {
+  height: 22px; line-height: 22px; text-align: center; font-size: 11px;
+  color: #444; border-bottom: 1px solid #d6d6d6;
 }
-.doc-canvas {
-  position: absolute; top: 90px; left: 0; right: 0; bottom: 0;
-  overflow: hidden; display: flex; justify-content: center;
-  padding: 26px 16px;
+.excel-grid {
+  position: absolute; top: 54px; left: 30px; right: 0; bottom: 0;
+  background-color: #ffffff;
+  background-image:
+    repeating-linear-gradient(to right, #d9d9d9 0, #d9d9d9 1px, transparent 1px, transparent 92px),
+    repeating-linear-gradient(to bottom, #d9d9d9 0, #d9d9d9 1px, transparent 1px, transparent 22px);
 }
-.doc-page {
-  width: 720px; max-width: 94vw; flex-shrink: 0;
-  background: #ffffff;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.22);
-  padding: 64px 72px;
-}
-.doc-title-line {
-  height: 17px; width: 44%; background: #c9c9c9; border-radius: 2px; margin-bottom: 28px;
-}
-.doc-lines { display: flex; flex-direction: column; }
-.doc-line { height: 9px; background: #dcdcdc; border-radius: 2px; margin-bottom: 13px; }
-.doc-line-gap { height: 13px; }
 
-/* ---- 테마 선택 (문서 위장 테마 / 디폴트): 위장 배경 위·게임 UI 위 어디서든 항상 보이도록 ---- */
-.theme-control {
+/* ---- 투명도 조절 슬라이더: 위장 배경 위/게임 UI 위 어디서든 항상 보이도록 ---- */
+.opacity-control {
   position: fixed; top: 10px; right: 10px; z-index: 999;
-  display: flex; gap: 4px;
+  display: flex; align-items: center; gap: 8px;
   background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2);
-  border-radius: 999px; padding: 4px;
+  border-radius: 999px; padding: 6px 14px 6px 10px;
   backdrop-filter: blur(2px);
 }
-.theme-btn {
-  border: none; background: transparent; color: #d7e0da; font-size: 11px; font-weight: 700;
-  padding: 6px 11px; border-radius: 999px; cursor: pointer; font-family: inherit;
-  white-space: nowrap;
-  transition: background .15s ease, color .15s ease, transform .1s ease;
+.opacity-icon { font-size: 14px; line-height: 1; user-select: none; }
+.opacity-control input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 90px; height: 4px; border-radius: 999px;
+  background: rgba(255,255,255,0.25);
+  outline: none; cursor: pointer;
 }
-.theme-btn:hover { background: rgba(255,255,255,0.1); }
-.theme-btn:active { transform: scale(.96); }
-.theme-btn.active {
-  background: linear-gradient(180deg, #f3d888, #d4af37); color: #1c1206;
-  box-shadow: 0 2px 6px rgba(212,175,55,0.4);
+.opacity-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #d4af37; border: 1px solid rgba(255,255,255,0.6);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  cursor: pointer;
+}
+.opacity-control input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #d4af37; border: 1px solid rgba(255,255,255,0.6);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  cursor: pointer;
+}
+.opacity-control input[type="range"]::-moz-range-track {
+  height: 4px; border-radius: 999px; background: rgba(255,255,255,0.25);
 }
 
-/* ---- 실제 게임 UI: 위장 배경 위에 올라오며, 테마 버튼으로 투명도만 바뀜 ---- */
+/* ---- 실제 게임 UI: 위장 배경 위에 올라오며, 슬라이더로 투명도만 바뀜 ---- */
 #app-root {
   position: relative; z-index: 1;
 }
@@ -99,9 +96,9 @@ body { position: relative; background: #f3f2f1; }
   padding: 24px;
   /* Opaque background so the disguise page behind #app-root never peeks
      through empty space around a screen's content (e.g. a centered card,
-     or the bottom of a shorter casino board) while the default theme is
-     active (#app-root opacity: 1) — without this, any gap just showed the
-     fixed #disguise-bg layer underneath. */
+     or the bottom of a shorter casino board) while the slider is at full
+     opacity (#app-root opacity: 1) — without this, any gap just showed the
+     fixed #excel-bg layer underneath. */
   background: radial-gradient(ellipse at 50% 0%, #15351f 0%, #081810 75%);
 }
 
