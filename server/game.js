@@ -24,9 +24,14 @@ const TOTAL_ROUNDS = 4;
 const DICE_PER_PLAYER = 8;
 const CASINO_COUNT = 6;
 
+// Official "Las Vegas" banknote deck: 54 bills total (6× 10k/40k/50k, 8× 20k/30k,
+// 5× 60k/70k/80k/90k). The previous spec here only totaled 32 bills, so the
+// shared deck ran dry well before round 4 — casinos are resupplied in number
+// order every round, so whichever ones come last (5, 6) were the first to come
+// up empty, and casino 4 would scrape by on whatever small bills were left.
 const BILL_DECK_SPEC = [
-  [10000, 4], [20000, 4], [30000, 4], [40000, 4], [50000, 4],
-  [60000, 3], [70000, 3], [80000, 3], [90000, 3],
+  [10000, 6], [20000, 8], [30000, 8], [40000, 6], [50000, 6],
+  [60000, 5], [70000, 5], [80000, 5], [90000, 5],
 ];
 
 const PLAYER_COLORS = ['#e0454f', '#3f8efc', '#3fbf6f', '#f2b134', '#a568e0', '#ff8fb1'];
@@ -181,20 +186,47 @@ class VegasGame {
     );
   }
 
-  /** Picks (without applying) the dummy's move: the face value with the most
-   * matching dice in the current roll, ties broken toward the higher casino number. */
+  /** Picks (without applying) the dummy's move. Rather than blindly maximizing
+   * dice count, this scores each available value by the bill it would realistically
+   * win at that casino: it looks at how many dice other players have already
+   * placed there this round, estimates where the dummy's count would rank among
+   * them (ties cancel completely, so a value that would tie an existing count is
+   * scored as worthless there), and weighs that against the casino's remaining
+   * bills (sorted highest-first). Raw dice count only breaks near-ties, so the
+   * bot chases the richest realistic payout instead of just clearing the most dice. */
   pickDummyValue() {
     const roll = this.currentRoll;
     const avail = this.availableValuesFromRoll();
+    const myId = this.currentPlayerId;
+
     let bestValue = avail[0];
-    let bestCount = -1;
+    let bestScore = -Infinity;
+
     avail.forEach((v) => {
-      const c = roll.filter((x) => x === v).length;
-      if (c > bestCount || (c === bestCount && v > bestValue)) {
-        bestCount = c;
+      const myCount = roll.filter((x) => x === v).length;
+      const casino = this.casinos[v - 1];
+      const sortedBills = casino.bills.slice().sort((a, b) => b - a);
+
+      // Dice other players have already committed to this casino this round.
+      const otherCounts = Object.values(this.players)
+        .filter((p) => p.id !== myId)
+        .map((p) => p.placed[v] || 0)
+        .filter((c) => c > 0);
+
+      const tiedWithMe = otherCounts.includes(myCount);
+      const rank = otherCounts.filter((c) => c > myCount).length; // 0 = currently in the lead
+      const projectedBill = tiedWithMe ? 0 : (sortedBills[rank] || 0);
+
+      // Primary: the bill the dummy would realistically win here. Secondary:
+      // raw dice count, to prefer clearing more dice when payouts are close.
+      // Tiny casino-number nudge only to break exact ties deterministically.
+      const score = projectedBill * 10 + myCount + v * 0.01;
+      if (score > bestScore) {
+        bestScore = score;
         bestValue = v;
       }
     });
+
     return bestValue;
   }
 
