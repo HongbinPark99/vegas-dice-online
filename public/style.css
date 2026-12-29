@@ -49,36 +49,25 @@ body { position: relative; background: #f3f2f1; }
     repeating-linear-gradient(to bottom, #d9d9d9 0, #d9d9d9 1px, transparent 1px, transparent 22px);
 }
 
-/* ---- 투명도 조절 슬라이더: 위장 배경 위/게임 UI 위 어디서든 항상 보이도록 ---- */
-.opacity-control {
+/* ---- 테마 선택 (엑셀 위장 테마 / 그냥 테마): 위장 배경 위·게임 UI 위 어디서든 항상 보이도록 ---- */
+.theme-control {
   position: fixed; top: 10px; right: 10px; z-index: 999;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; gap: 4px;
   background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2);
-  border-radius: 999px; padding: 6px 14px 6px 10px;
+  border-radius: 999px; padding: 4px;
   backdrop-filter: blur(2px);
 }
-.opacity-icon { font-size: 14px; line-height: 1; user-select: none; }
-.opacity-control input[type="range"] {
-  -webkit-appearance: none; appearance: none;
-  width: 90px; height: 4px; border-radius: 999px;
-  background: rgba(255,255,255,0.25);
-  outline: none; cursor: pointer;
+.theme-btn {
+  border: none; background: transparent; color: #d7e0da; font-size: 11px; font-weight: 700;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer; font-family: inherit;
+  white-space: nowrap;
+  transition: background .15s ease, color .15s ease, transform .1s ease;
 }
-.opacity-control input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none;
-  width: 14px; height: 14px; border-radius: 50%;
-  background: #d4af37; border: 1px solid rgba(255,255,255,0.6);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-  cursor: pointer;
-}
-.opacity-control input[type="range"]::-moz-range-thumb {
-  width: 14px; height: 14px; border-radius: 50%;
-  background: #d4af37; border: 1px solid rgba(255,255,255,0.6);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-  cursor: pointer;
-}
-.opacity-control input[type="range"]::-moz-range-track {
-  height: 4px; border-radius: 999px; background: rgba(255,255,255,0.25);
+.theme-btn:hover { background: rgba(255,255,255,0.1); }
+.theme-btn:active { transform: scale(.96); }
+.theme-btn.active {
+  background: linear-gradient(180deg, #f3d888, #d4af37); color: #1c1206;
+  box-shadow: 0 2px 6px rgba(212,175,55,0.4);
 }
 
 /* ---- 실제 게임 UI: 위장 배경 위에 올라오며, 슬라이더로 투명도만 바뀜 ---- */
@@ -186,11 +175,15 @@ body { position: relative; background: #f3f2f1; }
 .lobby-actions { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
 
 /* ---- Game screen ---- */
-#screen-game { flex-direction: column; align-items: stretch; padding: 0; }
+/* The game screen fits the viewport exactly: only the log/chat lists scroll
+   internally, so the whole page never needs to scroll on common laptop/desktop
+   heights (tested at 1280x720 / 1366x768 / 1920x1080). */
+#screen-game { flex-direction: column; align-items: stretch; padding: 0; height: 100vh; min-height: 0; }
 .game-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 20px; background: linear-gradient(180deg, #0d2a1c, #0a1f16);
   border-bottom: 2px solid #d4af37; box-shadow: 0 2px 14px rgba(0,0,0,0.4);
+  flex-shrink: 0;
 }
 .round-badge {
   font-weight: 800; color: #1c1206; letter-spacing: 1px;
@@ -200,14 +193,27 @@ body { position: relative; background: #f3f2f1; }
 }
 .turn-indicator { font-size: 15px; font-weight: 700; }
 .header-actions { display: flex; gap: 8px; }
-.game-main { display: flex; gap: 16px; padding: 16px; align-items: flex-start; max-width: 1400px; margin: 0 auto; }
+.game-main {
+  display: flex; gap: 16px; padding: 16px; align-items: flex-start;
+  max-width: 1400px; width: 100%; margin: 0 auto;
+  flex: 1; min-height: 0; overflow: hidden;
+}
 
 .casino-board {
   flex: 1;
   max-width: 780px;
+  height: 100%; overflow-y: auto; align-content: start;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+}
+
+/* Wide screens: use the extra width instead of leaving empty gutters either
+   side of a narrow fixed-width column. */
+@media (min-width: 1600px) {
+  .game-main { max-width: 1680px; gap: 22px; }
+  .casino-board { max-width: 940px; gap: 20px; }
+  .side-panel { width: 400px; }
 }
 .casino {
   --accent: #d4af37;
@@ -265,8 +271,22 @@ body { position: relative; background: #f3f2f1; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
 }
 
-.side-panel { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
-.players-panel { background: #0f2a1e; border: 1px solid #2f5b45; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+/* ---- 딜러 주사위: 특정 플레이어 색이 아니라, 모두가 공유하는 "하우스" 전용 색 ---- */
+.casino-dice-row.dealer-row { color: #ffe2a0; }
+.dot.dealer-dot {
+  width: auto; height: auto; background: none; box-shadow: none;
+  font-size: 12px; line-height: 1;
+}
+.die-mini.dealer {
+  background: linear-gradient(160deg, #54545f, #15151b 85%);
+  color: #ffcf4d; text-shadow: 0 1px 1px rgba(0,0,0,0.6); border: 1px solid #ffcf4d;
+}
+.dealer-mini-tag {
+  font-size: 10px; color: #ffcf4d; margin-left: 3px; font-weight: 700;
+}
+
+.side-panel { width: 340px; flex-shrink: 0; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.players-panel { background: #0f2a1e; border: 1px solid #2f5b45; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 .player-row { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; transition: background .2s ease; }
 .player-row.active {
   background: rgba(212,175,55,0.16);
@@ -286,6 +306,7 @@ body { position: relative; background: #f3f2f1; }
 .action-panel {
   background: #0f2a1e; border: 1px solid #2f5b45; border-radius: 14px; padding: 14px 12px; text-align: center;
   min-height: 138px; display: flex; flex-direction: column; justify-content: center;
+  flex-shrink: 0; overflow-y: auto;
 }
 
 /* ---- Dice tray (rolled dice, grouped) ---- */
@@ -307,6 +328,17 @@ body { position: relative; background: #f3f2f1; }
   place-self: center;
 }
 .die-pip.small .pip-grid .pip.on { width: 4px; height: 4px; }
+
+/* ---- 딜러 주사위 (굴림 결과에 섞여 있을 때): 플레이어 색과 무관한 고정된 "하우스" 색 ---- */
+.die-pip.dealer {
+  background: linear-gradient(150deg, #54545f, #16161c 88%);
+  border-color: #ffcf4d;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.22), inset 0 -3px 5px rgba(0,0,0,0.4), 0 3px 7px rgba(0,0,0,0.4), 0 0 10px rgba(255,207,77,0.4);
+}
+.die-pip.dealer .pip-grid .pip.on {
+  background: radial-gradient(circle at 30% 30%, #fff6da, #ffcf4d 75%);
+}
+.dealer-tag { font-size: 10px; color: #ffcf4d; margin-left: 5px; font-weight: 700; }
 
 .dice-tray.tumbling .die-pip { animation: diceTumble .55s ease-in-out infinite; }
 .dice-tray.tumbling .die-pip:nth-child(2n) { animation-duration: .48s; }
@@ -347,11 +379,14 @@ body { position: relative; background: #f3f2f1; }
 
 .waiting-msg { color: #93a897; font-size: 13px; padding: 10px 0; }
 
-.log-panel { background: #0a1f16; border: 1px solid #2f5b45; border-radius: 14px; padding: 10px; max-height: 160px; overflow-y: auto; }
+.log-panel {
+  background: #0a1f16; border: 1px solid #2f5b45; border-radius: 14px; padding: 10px;
+  flex: 1 1 auto; min-height: 50px; max-height: none; overflow-y: auto;
+}
 .log-title { font-size: 11px; color: #93a897; margin-bottom: 6px; letter-spacing: .5px; text-transform: uppercase; }
 .log-list { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cddccb; }
 
-.chat-panel { background: #0a1f16; border: 1px solid #2f5b45; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.chat-panel { background: #0a1f16; border: 1px solid #2f5b45; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
 .chat-list { max-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .chat-list b { color: #d4af37; }
 .chat-input-row { display: flex; gap: 6px; }
@@ -408,6 +443,8 @@ body { position: relative; background: #f3f2f1; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
 }
 .payout-line.discard .amount-chip, .payout-line.carry .amount-chip { background: linear-gradient(135deg, #7a8f80, #4a5f52); color: #eef4ee; }
+.payout-line.dealer-line { color: #ffe2a0; }
+.amount-chip.dealer-chip { background: linear-gradient(135deg, #54545f, #16161c); color: #ffcf4d; }
 .dice-tag { font-size: 11px; color: #93a897; margin-left: 4px; }
 
 .payout-summary {
@@ -494,20 +531,28 @@ body { position: relative; background: #f3f2f1; }
    모바일 반응형 (태블릿/폰) — PC 레이아웃은 위 규칙 그대로 유지
    ===================================================== */
 @media (max-width: 860px) {
+  /* On phones/tablets the board and side panel stack, so let the page
+     scroll naturally instead of forcing both to fit one screen height. */
+  #screen-game { height: auto; min-height: 100vh; overflow: visible; }
   .game-main {
     flex-direction: column;
     padding: 10px;
     gap: 12px;
+    overflow: visible;
   }
   .casino-board {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
     width: 100%;
     max-width: none;
+    height: auto;
+    overflow: visible;
   }
   .side-panel {
     width: 100%;
+    height: auto;
   }
+  .log-panel { flex: 0 0 auto; max-height: 160px; }
   .casino { min-height: 150px; padding: 10px; }
 }
 
