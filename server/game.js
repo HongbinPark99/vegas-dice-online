@@ -54,7 +54,7 @@ const BILL_DECK_SPEC = [
 ];
 
 const PLAYER_COLORS = ['#e0454f', '#3f8efc', '#3fbf6f', '#f2b134', '#a568e0', '#ff8fb1'];
-const DUMMY_COLORS = ['#8a8f98', '#5c6470'];
+const DUMMY_COLORS = ['#8a8f98', '#5c6470', '#71808f'];
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -103,8 +103,9 @@ function resupplyCasino(existingBills, deck) {
 
 class VegasGame {
   /**
-   * @param {Array<{id:string, name:string, isDummy?:boolean}>} players 2-6 real players,
-   *   optionally plus 1-2 "dummy" (bot) players for the 2/3-player balancing variant.
+   * @param {Array<{id:string, name:string, isDummy?:boolean}>} players 1-6 real players,
+   *   optionally plus 1-3 "dummy" (bot) players for the 1/2/3-player balancing variant
+   *   (always topped up to 4 total players).
    */
   constructor(players) {
     if (players.length < 2 || players.length > PLAYER_COLORS.length + DUMMY_COLORS.length) {
