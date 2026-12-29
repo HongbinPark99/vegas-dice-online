@@ -68,61 +68,53 @@
     return n.toLocaleString() + '원';
   }
 
-  // ---------- document disguise background ----------
-  // Fills the fake "page" with a title bar plus a random number of
-  // paragraph-like gray lines (random widths, occasional paragraph breaks)
-  // so it reads as a real in-progress document rather than a uniform block.
-  (function renderDocDisguise() {
-    const linesEl = $('#doc-lines');
-    if (!linesEl) return;
-    let html = '';
-    let sinceBreak = 0;
-    const breakEvery = () => 3 + Math.floor(Math.random() * 3);
-    let nextBreak = breakEvery();
-    for (let i = 0; i < 34; i++) {
-      sinceBreak++;
-      const isParaEnd = sinceBreak >= nextBreak;
-      const width = isParaEnd ? (32 + Math.random() * 28) : (72 + Math.random() * 24);
-      html += `<div class="doc-line" style="width:${Math.min(width, 97).toFixed(0)}%"></div>`;
-      if (isParaEnd) {
-        html += '<div class="doc-line-gap"></div>';
-        sinceBreak = 0;
-        nextBreak = breakEvery();
-      }
+  // ---------- excel disguise background ----------
+  (function renderExcelDisguise() {
+    const colRow = $('#excel-colheaders');
+    if (colRow) {
+      let html = '';
+      for (let i = 0; i < 26; i++) html += `<div class="excel-col">${String.fromCharCode(65 + i)}</div>`;
+      colRow.innerHTML = html;
     }
-    linesEl.innerHTML = html;
+    const rowCol = $('#excel-rowheaders');
+    if (rowCol) {
+      let html = '';
+      for (let i = 1; i <= 80; i++) html += `<div class="excel-row">${i}</div>`;
+      rowCol.innerHTML = html;
+    }
   })();
 
-  // ---------- theme: 문서 테마(위장) vs 디폴트(평소 디자인) ----------
-  const THEME_KEY = 'vegas-dice-theme';
-  // Older saved values used 'excel' for the disguise theme before the
-  // disguise background changed from a spreadsheet to a document; treat it
-  // the same as 'doc' so anyone with that still in localStorage keeps working.
-  function normalizeTheme(theme) {
-    return theme === 'excel' ? 'doc' : theme;
+  // ---------- opacity slider (stealth mode) ----------
+  // Unlike the old binary "위장/디폴트" buttons, this lets the game stay
+  // playable even while mostly disguised: dragging the slider sets #app-root's
+  // opacity continuously (0 = fully hidden behind the excel background, 100 =
+  // fully visible), so you can dial in just enough transparency to still read
+  // the board through the excel look if someone's nearby.
+  const OPACITY_KEY = 'vegas-dice-opacity';
+  const opacitySlider = $('#opacity-slider');
+  const opacityIcon = $('.opacity-icon');
+  function applyOpacity(pct) {
+    $('#app-root').style.opacity = pct / 100;
+    if (opacityIcon) opacityIcon.textContent = pct <= 15 ? '🙈' : (pct >= 90 ? '🙉' : '🙊');
   }
-  function applyTheme(theme) {
-    // "문서 테마"는 실제 게임 화면을 완전히 투명하게 숨기고, 뒤에 고정된 가짜
-    // 워드 문서 배경만 보이게 한다(위장). "디폴트"는 평소 카지노 디자인 그대로.
-    theme = normalizeTheme(theme);
-    $('#app-root').style.opacity = theme === 'doc' ? 0 : 1;
-    const docBtn = $('#btn-theme-doc');
-    const normalBtn = $('#btn-theme-normal');
-    if (docBtn) docBtn.classList.toggle('active', theme === 'doc');
-    if (normalBtn) normalBtn.classList.toggle('active', theme !== 'doc');
+  function setOpacity(pct) {
+    if (opacitySlider) opacitySlider.value = pct;
+    applyOpacity(pct);
+    try { localStorage.setItem(OPACITY_KEY, String(pct)); } catch (e) { /* 저장 실패해도 적용은 계속 */ }
   }
-  function setTheme(theme) {
-    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* 저장 실패해도 테마 적용은 계속 */ }
-    applyTheme(theme);
+  if (opacitySlider) {
+    opacitySlider.addEventListener('input', () => setOpacity(Number(opacitySlider.value)));
   }
-  const btnThemeDoc = $('#btn-theme-doc');
-  const btnThemeNormal = $('#btn-theme-normal');
-  if (btnThemeDoc) btnThemeDoc.addEventListener('click', () => setTheme('doc'));
-  if (btnThemeNormal) btnThemeNormal.addEventListener('click', () => setTheme('normal'));
-  (function initTheme() {
-    let saved = 'normal';
-    try { saved = localStorage.getItem(THEME_KEY) || 'normal'; } catch (e) { /* 기본값 사용 */ }
-    applyTheme(saved);
+  (function initOpacity() {
+    let saved = 100;
+    try {
+      const raw = localStorage.getItem(OPACITY_KEY);
+      if (raw !== null && raw !== '') {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed)) saved = parsed;
+      }
+    } catch (e) { /* 기본값 사용 */ }
+    setOpacity(Math.max(0, Math.min(100, saved)));
   })();
 
   // ---------- rules overlay ----------
