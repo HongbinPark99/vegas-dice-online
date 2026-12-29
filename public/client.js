@@ -68,40 +68,56 @@
     return n.toLocaleString() + '원';
   }
 
-  // ---------- excel disguise background ----------
-  (function renderExcelDisguise() {
-    const colRow = $('#excel-colheaders');
-    if (colRow) {
-      let html = '';
-      for (let i = 0; i < 26; i++) html += `<div class="excel-col">${String.fromCharCode(65 + i)}</div>`;
-      colRow.innerHTML = html;
+  // ---------- document disguise background ----------
+  // Fills the fake "page" with a title bar plus a random number of
+  // paragraph-like gray lines (random widths, occasional paragraph breaks)
+  // so it reads as a real in-progress document rather than a uniform block.
+  (function renderDocDisguise() {
+    const linesEl = $('#doc-lines');
+    if (!linesEl) return;
+    let html = '';
+    let sinceBreak = 0;
+    const breakEvery = () => 3 + Math.floor(Math.random() * 3);
+    let nextBreak = breakEvery();
+    for (let i = 0; i < 34; i++) {
+      sinceBreak++;
+      const isParaEnd = sinceBreak >= nextBreak;
+      const width = isParaEnd ? (32 + Math.random() * 28) : (72 + Math.random() * 24);
+      html += `<div class="doc-line" style="width:${Math.min(width, 97).toFixed(0)}%"></div>`;
+      if (isParaEnd) {
+        html += '<div class="doc-line-gap"></div>';
+        sinceBreak = 0;
+        nextBreak = breakEvery();
+      }
     }
-    const rowCol = $('#excel-rowheaders');
-    if (rowCol) {
-      let html = '';
-      for (let i = 1; i <= 80; i++) html += `<div class="excel-row">${i}</div>`;
-      rowCol.innerHTML = html;
-    }
+    linesEl.innerHTML = html;
   })();
 
-  // ---------- theme: 엑셀 테마(위장) vs 그냥 테마(평소 디자인) ----------
+  // ---------- theme: 문서 테마(위장) vs 디폴트(평소 디자인) ----------
   const THEME_KEY = 'vegas-dice-theme';
+  // Older saved values used 'excel' for the disguise theme before the
+  // disguise background changed from a spreadsheet to a document; treat it
+  // the same as 'doc' so anyone with that still in localStorage keeps working.
+  function normalizeTheme(theme) {
+    return theme === 'excel' ? 'doc' : theme;
+  }
   function applyTheme(theme) {
-    // "엑셀 테마"는 실제 게임 화면을 완전히 투명하게 숨기고, 뒤에 고정된 가짜
-    // 엑셀 워크시트 배경만 보이게 한다(위장). "그냥 테마"는 평소 카지노 디자인 그대로.
-    $('#app-root').style.opacity = theme === 'excel' ? 0 : 1;
-    const excelBtn = $('#btn-theme-excel');
+    // "문서 테마"는 실제 게임 화면을 완전히 투명하게 숨기고, 뒤에 고정된 가짜
+    // 워드 문서 배경만 보이게 한다(위장). "디폴트"는 평소 카지노 디자인 그대로.
+    theme = normalizeTheme(theme);
+    $('#app-root').style.opacity = theme === 'doc' ? 0 : 1;
+    const docBtn = $('#btn-theme-doc');
     const normalBtn = $('#btn-theme-normal');
-    if (excelBtn) excelBtn.classList.toggle('active', theme === 'excel');
-    if (normalBtn) normalBtn.classList.toggle('active', theme !== 'excel');
+    if (docBtn) docBtn.classList.toggle('active', theme === 'doc');
+    if (normalBtn) normalBtn.classList.toggle('active', theme !== 'doc');
   }
   function setTheme(theme) {
     try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* 저장 실패해도 테마 적용은 계속 */ }
     applyTheme(theme);
   }
-  const btnThemeExcel = $('#btn-theme-excel');
+  const btnThemeDoc = $('#btn-theme-doc');
   const btnThemeNormal = $('#btn-theme-normal');
-  if (btnThemeExcel) btnThemeExcel.addEventListener('click', () => setTheme('excel'));
+  if (btnThemeDoc) btnThemeDoc.addEventListener('click', () => setTheme('doc'));
   if (btnThemeNormal) btnThemeNormal.addEventListener('click', () => setTheme('normal'));
   (function initTheme() {
     let saved = 'normal';
